@@ -5,8 +5,6 @@ from fastapi import FastAPI
 
 from webhook_inbox.db import Base, engine
 
-app = FastAPI()
-
 
 @asynccontextmanager
 async def lifespan(app, FastAPI):
@@ -14,6 +12,9 @@ async def lifespan(app, FastAPI):
         await conn.run_sync(Base.metadata.create_all)
     yield
     await engine.dispose()
+
+
+app = FastAPI(lifespan=lifespan)
 
 
 @app.post("/inboxes")
