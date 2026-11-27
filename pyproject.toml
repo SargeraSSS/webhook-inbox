@@ -1,0 +1,21 @@
+[project]
+name = "webhook-inbox"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "SargeraSSS", email = "khelashvili.daniil@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "aiosqlite>=0.22.1",
+    "fastapi[standard]>=0.165.0",
+    "sqlalchemy[asyncio]>=2.1.9",
+]
+
+[project.scripts]
+webhook-inbox = "webhook_inbox:main"
+
+[build-system]
+requires = ["uv_build>=0.13.5,<0.14.0"]
+build-backend = "uv_build"
