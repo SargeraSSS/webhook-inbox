@@ -18,6 +18,3 @@ class Base(DeclarativeBase):
     created_ad: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
-
-
-1
