@@ -1,9 +1,13 @@
 from contextlib import asynccontextmanager
+from typing import Annotated
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from webhook_inbox.db import Base, Inbox, engine, get_session
+
+SessionDep = Annotated[AsyncSession, Depends(get_session)]
+METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]
 
 
 @asynccontextmanager
@@ -18,8 +22,25 @@ app = FastAPI(lifespan=lifespan)
 
 
 @app.post("/inboxes", status_code=201)
-async def inbox(session: AsyncSession = Depends(get_session)):
+async def inbox(session: SessionDep):
     new_inbox = Inbox()
     session.add(new_inbox)
     await session.commit()
     return {"id": new_inbox.id, "url": f"/hook/{new_inbox.id}"}
+
+
+@app.api_route(path="/hook/{inbox_id}/{full_path:path}", methods=METHODS)
+async def catch_all(
+    inbox_id: str, request: Request, full_path: str, session: SessionDep
+):
+    inbox = await session.get(Inbox, inbox_id)
+    if inbox is None:
+        raise HTTPException(status_code=404, detail="Inbox does not exist")
+
+    body = await request.body()
+    return {
+        "method": request.method,
+        "path": full_path,
+        "query": dict(request.query_params),
+        "body": body.decode(errors="replace") or None,
+    }
