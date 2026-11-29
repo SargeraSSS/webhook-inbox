@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from webhook_inbox.config import settings
@@ -67,5 +68,18 @@ async def catch_all(
         ip=request.client.host if request.client is not None else None,
     )
     session.add(web_request)
+    await session.flush()
+    keep_ids = (
+        select(WebhookRequest.id)
+        .where(WebhookRequest.inbox_id == inbox_id)
+        .order_by(WebhookRequest.id.desc())
+        .limit(settings.max_requests)
+    )
+    await session.execute(
+        delete(WebhookRequest).where(
+            WebhookRequest.inbox_id == inbox.id,
+            WebhookRequest.id.not_in(keep_ids),
+        )
+    )
     await session.commit()
     return {"ok": True}

@@ -6,6 +6,7 @@ class Settings(BaseSettings):
 
     database_url: str = "sqlite+aiosqlite:///./inbox.db"
     max_body_size: int = 1024 * 1024
+    max_requests: int = 100
 
 
 settings = Settings()

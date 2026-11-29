@@ -11,4 +11,5 @@ wheels/
 
 # Local
 todo.md
-inbox.db.env
+inbox.db
+.env
