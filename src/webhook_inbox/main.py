@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from webhook_inbox.config import settings
 from webhook_inbox.db import Base, Inbox, WebhookRequest, engine, get_session
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
@@ -51,3 +52,9 @@ async def catch_all(
     session.add(web_request)
     await session.commit()
     return {"ok": True}
+
+
+async def read_body_limited(request: Request, limit: int) -> bytes:
+    if request.headers.get("content_length")
+    boofer = bytearray()
+    async for chunk 

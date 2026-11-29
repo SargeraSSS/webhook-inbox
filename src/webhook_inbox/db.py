@@ -6,9 +6,9 @@ from sqlalchemy import JSON, DateTime, ForeignKey, LargeBinary, String, func
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-DATABASE_URL = "sqlite+aiosqlite:///./inbox.db"
+from webhook_inbox.config import settings
 
-engine = create_async_engine(DATABASE_URL)
+engine = create_async_engine(settings.database_url)
 
 SessionLocal = async_sessionmaker(engine, expire_on_commit=False)
 
