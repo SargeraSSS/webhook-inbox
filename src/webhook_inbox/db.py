@@ -18,3 +18,8 @@ class Base(DeclarativeBase):
     created_ad: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+async def get_session():
+    async with SessionLocal as session:
+        yield session
