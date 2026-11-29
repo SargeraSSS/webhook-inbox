@@ -19,3 +19,5 @@ webhook-inbox = "webhook_inbox:main"
 [build-system]
 requires = ["uv_build>=0.13.5,<0.14.0"]
 build-backend = "uv_build"
+[tool.fastapi]
+entrypoint = "webhook_inbox.main:app"
