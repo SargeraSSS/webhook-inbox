@@ -1,3 +1,5 @@
+import secrets
+import string
 from datetime import datetime
 
 from sqlalchemy import DateTime, String, func
@@ -11,15 +13,24 @@ engine = create_async_engine(DATABASE_URL)
 SessionLocal = async_sessionmaker(engine, expire_on_commit=False)
 
 
+def generate_id(length: int = 8) -> str:
+    alphabet = string.ascii_letters + string.digits
+    generated_id = "".join(secrets.choice(alphabet) for _ in range(length))
+    return generated_id
+
+
 class Base(DeclarativeBase):
+    pass
+
+
+class Inbox(Base):
     __tablename__ = "inboxes"
-    id: Mapped[str] = mapped_column(String(8), primary_key=True)
-    text: Mapped[str]
-    created_ad: Mapped[datetime] = mapped_column(
+    id: Mapped[str] = mapped_column(String(8), primary_key=True, default=generate_id)
+    created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
 
 
 async def get_session():
-    async with SessionLocal as session:
+    async with SessionLocal() as session:
         yield session
