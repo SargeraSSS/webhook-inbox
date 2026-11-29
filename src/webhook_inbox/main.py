@@ -22,6 +22,23 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 
 
+async def read_body_limited(request: Request, limit: int) -> bytes:
+    content_length = request.headers.get("content-length")
+    if (
+        content_length is not None
+        and content_length.isdigit()
+        and int(content_length) > limit
+    ):
+        raise HTTPException(status_code=413)
+
+    buffer = bytearray()
+    async for chunk in request.stream():
+        buffer += chunk
+        if len(buffer) > limit:
+            raise HTTPException(status_code=413)
+    return bytes(buffer)
+
+
 @app.post("/inboxes", status_code=201)
 async def inbox(session: SessionDep):
     new_inbox = Inbox()
@@ -38,7 +55,7 @@ async def catch_all(
     if inbox is None:
         raise HTTPException(status_code=404, detail="Inbox does not exist")
 
-    body = await request.body()
+    body = await read_body_limited(request, settings.max_body_size)
 
     web_request = WebhookRequest(
         inbox_id=inbox.id,
@@ -52,9 +69,3 @@ async def catch_all(
     session.add(web_request)
     await session.commit()
     return {"ok": True}
-
-
-async def read_body_limited(request: Request, limit: int) -> bytes:
-    if request.headers.get("content_length")
-    boofer = bytearray()
-    async for chunk 
