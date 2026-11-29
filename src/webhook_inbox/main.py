@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from webhook_inbox.db import Base, Inbox, engine, get_session
+from webhook_inbox.db import Base, Inbox, WebhookRequest, engine, get_session
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]
@@ -38,9 +38,16 @@ async def catch_all(
         raise HTTPException(status_code=404, detail="Inbox does not exist")
 
     body = await request.body()
-    return {
-        "method": request.method,
-        "path": full_path,
-        "query": dict(request.query_params),
-        "body": body.decode(errors="replace") or None,
-    }
+
+    web_request = WebhookRequest(
+        inbox_id=inbox.id,
+        method=request.method,
+        path=full_path,
+        query=dict(request.query_params),
+        headers=dict(request.headers),
+        body=body,
+        ip=request.client.host if request.client is not None else None,
+    )
+    session.add(web_request)
+    await session.commit()
+    return {"ok": True}

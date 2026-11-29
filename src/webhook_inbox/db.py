@@ -39,8 +39,8 @@ class WebhookRequest(Base):
     path: Mapped[str]
     query: Mapped[dict] = mapped_column(JSON)
     headers: Mapped[dict] = mapped_column(JSON)
-    body: Mapped[bytes] = mapped_column(LargeBinary, nullable=True)
-    ip: Mapped[str | None] = mapped_column(default=None)
+    body: Mapped[bytes | None] = mapped_column(LargeBinary)
+    ip: Mapped[str | None] = mapped_column()
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
