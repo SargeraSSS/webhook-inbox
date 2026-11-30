@@ -3,7 +3,7 @@ from collections.abc import AsyncIterable
 from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -46,6 +46,17 @@ async def get_inbox_or_404(inbox_id: str, session: SessionDep) -> Inbox:
 
 
 InboxDep = Annotated[Inbox, Depends(get_inbox_or_404)]
+
+
+def to_event(webhook: WebhookRequest) -> ServerSentEvent:
+    return ServerSentEvent(
+        data={
+            "method": webhook.method,
+            "headers": mask_headers(webhook.headers),
+            "path": webhook.path,
+        },
+        id=str(webhook.id),
+    )
 
 
 async def read_body_limited(request: Request, limit: int) -> bytes:
@@ -109,20 +120,28 @@ async def catch_all(
 
 
 @app.get("/inboxes/{inbox_id}/stream", response_class=EventSourceResponse)
-async def sse_inboxes(inbox: InboxDep) -> AsyncIterable[ServerSentEvent]:
+async def sse_inboxes(
+    inbox: InboxDep,
+    session: SessionDep,
+    last_event_id: Annotated[str | None, Header()] = None,
+) -> AsyncIterable[ServerSentEvent]:
     q = asyncio.Queue()
     subscribers.setdefault(inbox.id, set()).add(q)
     try:
+        if last_event_id is not None and last_event_id.isdigit():
+            missed_query = (
+                select(WebhookRequest)
+                .where(
+                    WebhookRequest.inbox_id == inbox.id,
+                    WebhookRequest.id > int(last_event_id),
+                )
+                .order_by(WebhookRequest.id)
+            )
+            for missed in await session.scalars(missed_query):
+                yield to_event(missed)
         while True:
             webhook = await q.get()
-            yield ServerSentEvent(
-                data={
-                    "method": webhook.method,
-                    "headers": mask_headers(webhook.headers),
-                    "path": webhook.path,
-                },
-                id=str(webhook.id),
-            )
+            yield to_event(webhook)
     finally:
         subscribers[inbox.id].discard(q)
         if not subscribers[inbox.id]:
