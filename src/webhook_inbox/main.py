@@ -64,12 +64,8 @@ async def inbox(session: SessionDep):
 
 @app.api_route(path="/hook/{inbox_id}/{full_path:path}", methods=METHODS)
 async def catch_all(
-    inbox_id: str, request: Request, full_path: str, session: SessionDep
+    inbox: InboxDep, request: Request, full_path: str, session: SessionDep
 ):
-    inbox = await session.get(Inbox, inbox_id)
-    if inbox is None:
-        raise HTTPException(status_code=404, detail="Inbox does not exist")
-
     body = await read_body_limited(request, settings.max_body_size)
 
     web_request = WebhookRequest(
@@ -85,7 +81,7 @@ async def catch_all(
     await session.flush()
     keep_ids = (
         select(WebhookRequest.id)
-        .where(WebhookRequest.inbox_id == inbox_id)
+        .where(WebhookRequest.inbox_id == inbox.id)
         .order_by(WebhookRequest.id.desc())
         .limit(settings.max_requests)
     )
@@ -96,7 +92,7 @@ async def catch_all(
         )
     )
     await session.commit()
-    for q in subscribers.get(inbox_id, set()):
+    for q in subscribers.get(inbox.id, set()):
         q.put_nowait(web_request)
     return {"ok": True}
 
