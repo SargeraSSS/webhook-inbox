@@ -1,4 +1,4 @@
-# Webhook Inbox
+# Webhook Inbox WIP
 
 A service for inspecting webhooks. Create an "inbox" and get a URL like
 `http://localhost:8000/hook/a8f3k2`. Every request sent to that URL (any
@@ -11,7 +11,7 @@ Features:
 - configurable response (status, body, delay) for testing retries;
 - HMAC-SHA256 signature verification (`X-Hub-Signature-256`, GitHub-style).
 
-**Stack:** FastAPI, SQLAlchemy 2.0 (async), SQLite, JavaScript, pytest.
+**Stack:** FastAPI, SQLAlchemy 2.0 (async), SQLite, TypeScript, React, pytest.
 
 ## Running
 

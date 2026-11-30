@@ -1,7 +1,6 @@
 import asyncio
 from collections.abc import AsyncIterable
 from contextlib import asynccontextmanager
-
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -27,6 +26,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
+async def get_inbox_or_404(inbox_id:str, session: SessionDep):
 
 async def read_body_limited(request: Request, limit: int) -> bytes:
     content_length = request.headers.get("content-length")
