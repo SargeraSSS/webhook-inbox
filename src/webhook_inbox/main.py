@@ -26,7 +26,16 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
-async def get_inbox_or_404(inbox_id:str, session: SessionDep):
+
+async def get_inbox_or_404(inbox_id: str, session: SessionDep) -> Inbox:
+    inbox = await session.get(Inbox, inbox_id)
+    if inbox is None:
+        raise HTTPException(status_code=404, detail="Inbox does not exist")
+    return inbox
+
+
+InboxDep = Annotated[Inbox, Depends(get_inbox_or_404)]
+
 
 async def read_body_limited(request: Request, limit: int) -> bytes:
     content_length = request.headers.get("content-length")
@@ -93,9 +102,9 @@ async def catch_all(
 
 
 @app.get("/inboxes/{inbox_id}/stream", response_class=EventSourceResponse)
-async def sse_inboxes(inbox_id: str) -> AsyncIterable[ServerSentEvent]:
+async def sse_inboxes(inbox: InboxDep) -> AsyncIterable[ServerSentEvent]:
     q = asyncio.Queue()
-    subscribers.setdefault(inbox_id, set()).add(q)
+    subscribers.setdefault(inbox.id, set()).add(q)
     try:
         while True:
             webhook = await q.get()
@@ -104,6 +113,6 @@ async def sse_inboxes(inbox_id: str) -> AsyncIterable[ServerSentEvent]:
                 id=str(webhook.id),
             )
     finally:
-        subscribers[inbox_id].discard(q)
-        if not subscribers[inbox_id]:
-            subscribers.pop(inbox_id, None)
+        subscribers[inbox.id].discard(q)
+        if not subscribers[inbox.id]:
+            subscribers.pop(inbox.id, None)
