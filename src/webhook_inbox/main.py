@@ -13,6 +13,7 @@ from webhook_inbox.db import Base, Inbox, WebhookRequest, engine, get_session
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]
+HEADERS_TO_MASK = {"authorization", "cookie"}
 subscribers = {}
 
 
@@ -25,6 +26,16 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+
+
+def mask_headers(headers: dict[str, str]) -> dict[str, str]:
+    result = {}
+    for name, value in headers.items():
+        if name.lower() in HEADERS_TO_MASK:
+            result[name] = "***"
+        else:
+            result[name] = value
+    return result
 
 
 async def get_inbox_or_404(inbox_id: str, session: SessionDep) -> Inbox:
@@ -105,7 +116,11 @@ async def sse_inboxes(inbox: InboxDep) -> AsyncIterable[ServerSentEvent]:
         while True:
             webhook = await q.get()
             yield ServerSentEvent(
-                data={"method": webhook.method, "path": webhook.path},
+                data={
+                    "method": webhook.method,
+                    "headers": mask_headers(webhook.headers),
+                    "path": webhook.path,
+                },
                 id=str(webhook.id),
             )
     finally:
