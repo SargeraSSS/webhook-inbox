@@ -1,7 +1,11 @@
+import asyncio
+from collections.abc import AsyncIterable, Iterable
 from contextlib import asynccontextmanager
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.sse import EventSourceResponse, ServerSentEvent
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -10,6 +14,7 @@ from webhook_inbox.db import Base, Inbox, WebhookRequest, engine, get_session
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]
+subscribers = {}
 
 
 @asynccontextmanager
@@ -82,4 +87,23 @@ async def catch_all(
         )
     )
     await session.commit()
+    for q in subscribers.get(inbox_id, set()):
+        q.put_nowait(web_request)
     return {"ok": True}
+
+
+@app.get("/inboxes/{inbox_id}/stream", response_class=EventSourceResponse)
+async def sse_inboxes(inbox_id: str) -> AsyncIterable[ServerSentEvent]:
+    q = asyncio.Queue()
+    subscribers.setdefault(inbox_id, set()).add(q)
+    try:
+        while True:
+            webhook = await q.get()
+            yield ServerSentEvent(
+                data={"method": webhook.method, "path": webhook.path},
+                id=str(webhook.id),
+            )
+    finally:
+        subscribers[inbox_id].discard(q)
+        if not subscribers[inbox_id]:
+            subscribers.pop(inbox_id, None)
